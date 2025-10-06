@@ -24,7 +24,10 @@ void PageTable::init_paging(ContFramePool * _kernel_mem_pool,
 
 PageTable::PageTable()
 {
-   assert(false);
+   unsigned long page_dir_frame = kernel_mem_pool->get_frames(1);
+   page_directory = (unsigned long *)(page_dir_frame * PAGE_SIZE);
+   memset(page_directory, 0, PAGE_SIZE);
+   
    Console::puts("Constructed Page Table object\n");
 }
 
