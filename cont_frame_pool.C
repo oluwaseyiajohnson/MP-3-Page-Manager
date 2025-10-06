@@ -102,6 +102,7 @@
 
 #include "cont_frame_pool.H"
 #include "console.H"
+#include "utils.H"
 #include "assert.H"
 
 /*--------------------------------------------------------------------------*/
@@ -125,43 +126,110 @@
 /*--------------------------------------------------------------------------*/
 /* METHODS FOR CLASS   C o n t F r a m e P o o l */
 /*--------------------------------------------------------------------------*/
+ContFramePool* ContFramePool::pools[32] = { nullptr };
+unsigned int ContFramePool::pool_count = 0;
+ContFramePool::FrameState ContFramePool::frame_state[MAX_FRAMES];
 
 ContFramePool::ContFramePool(unsigned long _base_frame_no,
                              unsigned long _n_frames,
                              unsigned long _info_frame_no)
 {
-    // TODO: IMPLEMENTATION NEEEDED!
-    Console::puts("ContframePool::Constructor not implemented!\n");
-    assert(false);
+    Console::puts("ContFramePool constructor called\n");
+    base_frame_no = _base_frame_no;
+    n_frames = _n_frames;
+    info_frame_no = _info_frame_no;
+
+    // unsigned long info_needed = needed_info_frames(n_frames);
+    // Console::puts("Info frames needed = "); Console::putui(info_needed); Console::puts("\n");
+
+    // Initialize frames to Free
+
+    for (unsigned long i = 0; i < n_frames; i++) {
+        frame_state[i] = FrameState::Free;
+    }
+
+    assert(pool_count < 32);
+    ContFramePool::pools[pool_count++] = this;
+    Console::puts("Frame pool initialized\n");
 }
+
+
 
 unsigned long ContFramePool::get_frames(unsigned int _n_frames)
 {
-    // TODO: IMPLEMENTATION NEEEDED!
-    Console::puts("ContframePool::get_frames not implemented!\n");
-    assert(false);
-    return 0; // keep compiler happy
+    for (unsigned long i = 0; i <= n_frames - _n_frames; i++) {
+        bool found = true;
+        for (unsigned long j = 0; j < _n_frames; j++) {
+            if (frame_state[i + j] != FrameState::Free) {
+                found = false;
+                break;
+            }
+        }
+        if (found) {
+            frame_state[i] = FrameState::HoS;
+            for (unsigned long j = 1; j < _n_frames; j++) {
+                frame_state[i + j] = FrameState::Used;
+            }
+            return base_frame_no + i;
+        }
+    }
+    return 0; // failure
 }
 
 void ContFramePool::mark_inaccessible(unsigned long _base_frame_no,
                                       unsigned long _n_frames)
 {
-    // TODO: IMPLEMENTATION NEEEDED!
-    Console::puts("ContframePool::mark_inaccessible not implemented!\n");
-    assert(false);
+    unsigned long idx = _base_frame_no - base_frame_no;
+    frame_state[idx] = FrameState::HoS;
+    for (unsigned long j = 1; j < _n_frames; j++) {
+        frame_state[idx + j] = FrameState::Used;
+    }
 }
 
-void ContFramePool::release_frames(unsigned long _first_frame_no)
-{
-    // TODO: IMPLEMENTATION NEEEDED!
-    Console::puts("ContframePool::release_frames not implemented!\n");
-    assert(false);
+
+void ContFramePool::release_frames_private(unsigned long _first_frame_no){
+    if (_first_frame_no < base_frame_no || _first_frame_no >= base_frame_no + n_frames) {
+        assert(false);
+    }
+    
+    unsigned long idx = _first_frame_no - base_frame_no;
+
+    if (frame_state[idx] != FrameState::HoS) {
+        assert(false);
+    }
+
+    frame_state[idx] = FrameState::Free;
+    idx++;
+
+    while (idx < n_frames && frame_state[idx] == FrameState::Used) {
+        frame_state[idx] = FrameState::Free;
+        idx++;
+    }
 }
+
+void ContFramePool::release_frames(unsigned long _first_frame_no) {
+    for (unsigned int i = 0; i < pool_count; i++) {
+        ContFramePool* pool = pools[i];
+        if (_first_frame_no >= pool->base_frame_no &&
+            _first_frame_no < pool->base_frame_no + pool->n_frames) {
+            pool->release_frames_private(_first_frame_no);
+            return;
+        }
+    }
+
+}
+
 
 unsigned long ContFramePool::needed_info_frames(unsigned long _n_frames)
 {
-    // TODO: IMPLEMENTATION NEEEDED!
-    Console::puts("ContframePool::need_info_frames not implemented!\n");
-    assert(false);
-    return 0; // keep compiler happy
+    const unsigned int bits_per_frame = 2;                        
+    const unsigned int bits_per_info_frame = FRAME_SIZE * 8;      
+
+    unsigned long total_bits = _n_frames * bits_per_frame;
+    unsigned long info_frames = total_bits / bits_per_info_frame;
+    if (total_bits % bits_per_info_frame != 0) {
+        info_frames++;  
+    }
+    return info_frames;
 }
+

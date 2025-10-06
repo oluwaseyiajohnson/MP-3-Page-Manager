@@ -42,7 +42,15 @@ class ContFramePool {
     
 private:
     /* -- DEFINE YOUR CONT FRAME POOL DATA STRUCTURE(s) HERE. */
+    unsigned long base_frame_no;
+    unsigned long n_frames;
+    unsigned long info_frame_no;
+
+    static const unsigned long MAX_FRAMES = 4096;
     
+    static ContFramePool* pools[32];
+    static unsigned int pool_count;
+
     
     
     /* ---- STATE MANAGEMENT */
@@ -51,8 +59,12 @@ private:
 
     FrameState get_state(unsigned long _frame_no);
     void set_state(unsigned long _frame_no, FrameState _state);
+
+    static FrameState frame_state[MAX_FRAMES];
+    
     
 public:
+
 
     // The frame size is the same as the page size, duh...    
     static const unsigned int FRAME_SIZE = Machine::PAGE_SIZE; 
@@ -92,8 +104,11 @@ public:
      _base_frame_no: Number of first frame to mark as inaccessible.
      _n_frames: Number of contiguous frames to mark as inaccessible.
      */
-    
+
+    void release_frames_private(unsigned long _first_frame_no);
+
     static void release_frames(unsigned long _first_frame_no);
+
     /*
      Releases a previously allocated contiguous sequence of frames
      back to its frame pool.
