@@ -55,8 +55,10 @@ void PageTable::load()
 
 void PageTable::enable_paging()
 {
-   assert(false);
-   Console::puts("Enabled paging\n");
+    paging_enabled = 1;
+    unsigned long cr0 = read_cr0();
+    write_cr0(cr0 | 0x80000000);
+    Console::puts("Paging enabled\n");
 }
 
 void PageTable::handle_fault(REGS * _r)
