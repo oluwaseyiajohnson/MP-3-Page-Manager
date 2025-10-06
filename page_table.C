@@ -63,7 +63,30 @@ void PageTable::enable_paging()
 
 void PageTable::handle_fault(REGS * _r)
 {
-  assert(false);
-  Console::puts("handled page fault\n");
+   unsigned long fault_addr = read_cr2();
+   unsigned long pd_index = fault_addr >> 22;
+   unsigned long pt_index = (fault_addr >> 12) & 0x3FF;
+   unsigned long *page_table;
+   
+   //` Check if page table is present
+   // If not, allocate a new page table from kernel pool
+   // and update page directory
+   // If yes, get the page table address from page directory
+   if (!(current_page_table->page_directory[pd_index] & 1)) {
+
+      unsigned long pt_frame = kernel_mem_pool->get_frames(1);
+      page_table = (unsigned long *)(pt_frame * PAGE_SIZE);
+      memset(page_table, 0, PAGE_SIZE);
+      current_page_table->page_directory[pd_index] = 
+         ((pt_frame * PAGE_SIZE) | 3);
+   } else {
+      page_table = (unsigned long *)(current_page_table->page_directory[pd_index] & 0xFFFFF000);
+   }
+   
+   // Allocate a frame for the faulting page from process pool
+   unsigned long frame = process_mem_pool->get_frames(1);
+   page_table[pt_index] = ((frame * PAGE_SIZE) | 3);
+   
+   Console::puts("handled page fault\n");
 }
 
