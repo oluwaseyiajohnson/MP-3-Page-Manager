@@ -26,15 +26,30 @@ PageTable::PageTable()
 {
    unsigned long page_dir_frame = kernel_mem_pool->get_frames(1);
    page_directory = (unsigned long *)(page_dir_frame * PAGE_SIZE);
-   memset(page_directory, 0, PAGE_SIZE);
-   
+   memset(page_directory, 0, PAGE_SIZE);//Holds PBTR
+
+   unsigned long page_table_frame = kernel_mem_pool->get_frames(1);
+   unsigned long *page_table = (unsigned long *)(page_table_frame * PAGE_SIZE);
+   memset(page_table, 0, PAGE_SIZE);//Holds PTEs
+    
+    unsigned long address = 0;
+    for (int i = 0; i < 1024; i++) {
+        page_table[i] = (address | 3);//sets bits for present and rw
+        address += PAGE_SIZE;
+    }//Map first 4MB
+    
+    page_directory[0] = ((page_table_frame * PAGE_SIZE) | 3);
+    
+    page_directory[1023] = ((page_dir_frame * PAGE_SIZE) | 3);//loop last entry to top
+
    Console::puts("Constructed Page Table object\n");
 }
 
 
 void PageTable::load()
 {
-   assert(false);
+   current_page_table = this;
+   write_cr3((unsigned long)page_directory);
    Console::puts("Loaded page table\n");
 }
 
